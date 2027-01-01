@@ -113,9 +113,9 @@ mp3_to_rhythm/
 
 ## 실행 방법
 
-별도의 패키지 설치나 빌드 과정이 필요 없습니다.
+별도의 패키지 설치나 빌드 과정이 필요 없이 [페이지](https://peropero1111.github.io/mp3_to_rhythm/) 에서 플레이 가능합니다.
 
-[releases](https://github.com/peropero1111/mp3_to_rhythm/releases/tag/v1.0.0) 페이지에서 index.html 및 inner.js 파일을 내려받을 수 있습니다.
+
 
 ### 플레이 방법
 

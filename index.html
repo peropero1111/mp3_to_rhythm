@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>Web Audio 난이도별 자동 채보 4키 리듬게임</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #11131a;
+      color: #f0f2f8;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      gap: 14px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: #1c202b;
+      padding: 12px 18px;
+      border-radius: 10px;
+      border: 1px solid #2d3344;
+    }
+
+    input[type="file"] { color: #cbd5e1; max-width: 210px; }
+
+    .diff-group {
+      display: flex;
+      gap: 6px;
+      background: #11131a;
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid #2d3344;
+    }
+
+    .diff-btn {
+      background: transparent;
+      color: #94a3b8;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: color 0.15s, background-color 0.15s;
+    }
+    .diff-btn:hover:not(:disabled) { color: #f8fafc; }
+    .diff-btn.active[data-diff="easy"] { background: #16a34a; color: #fff; }
+    .diff-btn.active[data-diff="hard"] { background: #2563eb; color: #fff; }
+    .diff-btn.active[data-diff="veryhard"] { background: #d97706; color: #fff; }
+    .diff-btn.active[data-diff="expert"] { background: #dc2626; color: #fff; }
+
+    #keyConfigBtn, #startBtn {
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #keyConfigBtn {
+      background: #334155;
+      color: #f8fafc;
+      border: 1px solid #475569;
+    }
+    #keyConfigBtn:hover { background: #475569; }
+
+    #startBtn {
+      background: #4f46e5;
+      color: #fff;
+      border: none;
+      padding: 8px 18px;
+    }
+    #startBtn:hover:not(:disabled) { background: #4338ca; }
+    #startBtn:disabled { background: #334155; cursor: not-allowed; }
+
+    #status { font-size: 14px; color: #38bdf8; min-height: 20px; text-align: center; }
+    #status.error { color: #f87171; font-weight: 700; }
+
+    canvas {
+      background: #0b0d12;
+      border: 2px solid #2d3344;
+      border-radius: 8px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 12, 0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+    .modal-overlay.show {
+      display: flex;
+      animation: fadeIn 0.18s ease-out;
+    }
+
+    .modal-card {
+      background: #181c26;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      width: 360px;
+      padding: 26px 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+      text-align: center;
+    }
+    .modal-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+    #pauseModal .modal-title { color: #fbbf24; }
+
+    .modal-desc {
+      font-size: 13px;
+      color: #94a3b8;
+      margin-bottom: 18px;
+      line-height: 1.5;
+    }
+    .modal-diff {
+      display: inline-block;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 18px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #0f172a;
+    }
+
+    .key-slots {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .key-slot {
+      background: #0f131c;
+      border: 2px solid #2d3548;
+      border-radius: 10px;
+      padding: 12px 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+    .key-slot:hover { border-color: #6366f1; }
+    .key-slot.listening {
+      border-color: #fbbf24;
+      background: rgba(251, 191, 36, 0.12);
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.3);
+    }
+    .key-slot-lane { font-size: 11px; color: #94a3b8; font-weight: 700; }
+    .key-slot-val { font-size: 20px; font-weight: 800; color: #f8fafc; }
+    .key-slot.listening .key-slot-val { color: #fbbf24; font-size: 14px; }
+
+    #keyBindHint {
+      font-size: 12px;
+      color: #38bdf8;
+      min-height: 18px;
+      margin-bottom: 16px;
+    }
+
+    .score-box {
+      background: #0f131c;
+      border: 1px solid #262e40;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+    .score-label { font-size: 12px; color: #94a3b8; margin-bottom: 4px; }
+    .score-value { font-size: 32px; font-weight: 800; color: #fbbf24; }
+
+    .stat-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 20px;
+      font-size: 15px;
+    }
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      background: #121620;
+      border-radius: 8px;
+    }
+    .stat-row .label { font-weight: 700; }
+    .stat-row .count { font-weight: 800; font-size: 16px; }
+    .c-perfect { color: #38bdf8; }
+    .c-good { color: #4ade80; }
+    .c-miss { color: #f87171; }
+    .c-sub { color: #cbd5e1; font-size: 14px; }
+
+    .modal-actions { display: flex; gap: 10px; }
+    .modal-btn {
+      flex: 1;
+      padding: 10px 0;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary { background: #4f46e5; color: #fff; }
+    .btn-primary:hover { background: #4338ca; }
+    .btn-secondary { background: #334155; color: #e2e8f0; }
+    .btn-secondary:hover { background: #475569; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    <input type="file" id="audioFile" accept="audio/*">
+    <div class="diff-group" id="diffGroup">
+      <button type="button" class="diff-btn" data-diff="easy">EASY</button>
+      <button type="button" class="diff-btn active" data-diff="hard">HARD</button>
+      <button type="button" class="diff-btn" data-diff="veryhard">VERY HARD</button>
+      <button type="button" class="diff-btn" data-diff="expert">EXPERT</button>
+    </div>
+    <button type="button" id="keyConfigBtn">키 설정</button>
+    <button type="button" id="startBtn" disabled>게임 시작</button>
+  </div>
+
+  <div id="status">MP3 파일을 선택해 주세요. (30분 미만 파일만 업로드 가능 | 조작 키: D / F / J / K | 일시정지: ESC)</div>
+  <canvas id="gameCanvas" width="400" height="620"></canvas>
+
+  <div class="modal-overlay" id="keyModal">
+    <div class="modal-card">
+      <div class="modal-title">KEY BINDINGS</div>
+      <div class="modal-desc">변경할 레인을 클릭한 뒤 원하는 키보드를 누르세요.<br>(중복 키 입력 시 두 레인의 키가 자동으로 맞바뀝니다)</div>
+      <div class="key-slots" id="keySlots">
+        <button type="button" class="key-slot" data-lane="0"><span class="key-slot-lane">LANE 1</span><span class="key-slot-val" id="slotVal0">D</span></button>
+        <button type="button" class="key-slot" data-lane="1"><span class="key-slot-lane">LANE 2</span><span class="key-slot-val" id="slotVal1">F</span></button>
+        <button type="button" class="key-slot" data-lane="2"><span class="key-slot-lane">LANE 3</span><span class="key-slot-val" id="slotVal2">J</span></button>
+        <button type="button" class="key-slot" data-lane="3"><span class="key-slot-lane">LANE 4</span><span class="key-slot-val" id="slotVal3">K</span></button>
+      </div>
+      <div id="keyBindHint">레인 박스를 클릭해서 키를 변경할 수 있습니다.</div>
+      <div class="modal-actions">
+        <button type="button" class="modal-btn btn-secondary" id="resetKeysBtn">기본값 (D F J K)</button>
+        <button type="button" class="modal-btn btn-primary" id="closeKeyModalBtn">완료</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="pauseModal">
+    <div class="modal-card">
+      <div class="modal-title">PAUSED</div>
+      <div class="modal-desc">게임이 일시정지되었습니다.<br><strong>ESC</strong> 키를 다시 누르면 이어서 진행합니다.</div>
+      <div class="modal-actions">
+        <button type="button" class="modal-btn btn-primary" id="resumeBtn">계속하기 (ESC)</button>
+        <button type="button" class="modal-btn btn-secondary" id="pauseRestartBtn">처음부터</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="resultModal">
+    <div class="modal-card">
+      <div class="modal-title">STAGE CLEAR</div>
+      <div class="modal-diff" id="resDiff">HARD</div>
+      <div class="score-box">
+        <div class="score-label">FINAL SCORE</div>
+        <div class="score-value" id="resScore">0</div>
+      </div>
+      <div class="stat-list">
+        <div class="stat-row"><span class="label c-perfect">PERFECT</span><span class="count c-perfect" id="resPerfect">0</span></div>
+        <div class="stat-row"><span class="label c-good">GOOD</span><span class="count c-good" id="resGood">0</span></div>
+        <div class="stat-row"><span class="label c-miss">MISS</span><span class="count c-miss" id="resMiss">0</span></div>
+        <div class="stat-row"><span class="label c-sub">MAX COMBO / 정확도</span><span class="count c-sub" id="resExtra">0 / 0%</span></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="modal-btn btn-primary" id="retryBtn">다시 플레이</button>
+        <button type="button" class="modal-btn btn-secondary" id="closeModalBtn">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="inner.js"></script>
+</body>
+</html>
